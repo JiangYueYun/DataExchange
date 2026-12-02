@@ -1,0 +1,9 @@
+# Hard-constraints bundle: one insert over the profile root, mounting the
+# Host plugin and the Plugins-page card. A later profile patch overrides either
+# row's config by id.
+- insert:
+    - id: hard-constraints
+      name: '@deepseek-ai/dsh-hard-constraints'
+
+    - id: ui-settings-hard-constraints
+      name: '@deepseek-ai/dsh-client-ui-settings-hard-constraints'
