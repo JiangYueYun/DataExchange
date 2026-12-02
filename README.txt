@@ -84,3 +84,32 @@ dsh-hard-constraints-bundle/             组合包：一条 patch 同时挂载 H
 版本
 ----
 0.2.2-rc.3  多套角色/硬约束库 + 活动组切换 + deployment_role 变量 + persona provider 化
+
+工程三角色 bundle（认知协作）
+============================
+目录：dsh-engineering-roles/
+
+不是三份角色 Prompt，而是三个 Agent Preset + 一个 Host 级 delegate_role 委派工具 + 共享技能：
+  role-architect        系统架构师（只读工具边界）
+  role-lead-engineer    首席工程师（可读写实现）
+  role-reviewer         独立技术审查专家（只读工具边界）
+
+文件：
+  cordis.patch.yml                三 preset + delegate_role + 技能 provider
+  skills/common/engineering-discipline/SKILL.md
+  skills/common/engineering-team/SKILL.md
+  skills/architect/...            架构师技能与 references
+  skills/lead-engineer/...        工程师技能与 references
+  skills/reviewer/...             审查专家技能与 references
+  DESIGN-REPORT.md                DSH 机制调查、设计依据、验证结果、失败与边界
+  README.md                       安装/使用/限制
+
+安装（web profile，DSH 0.2.3-alpha.3 已验证）：
+  plugin_manager: action=install_bundle, target=<本目录>/dsh-engineering-roles
+或 profile package.json link + dsh.profile.bundles 追加 @local/dsh-engineering-roles。
+
+注意：
+* .md 为明文；若目标机 DLP 拦截原生 .md 写入，用 git apply 落盘，或按
+  dsh-compaction-pack-skill 的 .txt 约定转换后再重命名。
+* 角色只读边界通过 tool-fs 的 write/edit/applyPatch=false 实现；pwsh 仍可写
+  文件，不是安全沙箱。共享工作区没有强制写作用域，并发实现需 worktree/隔离。

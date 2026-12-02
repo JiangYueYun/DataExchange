@@ -1,0 +1,318 @@
+# Engineering roles bundle for the DSH web profile.
+#
+# Adds three independently composable Agent Presets (system architect, lead
+# engineer, independent technical reviewer), one host-level delegation tool
+# that can select those presets, and a host-level skill provider that exposes
+# the shared engineering discipline and the team handoff protocol.
+#
+# Nothing here overrides a shipped preset. Existing sessions keep the
+# composition they started with; new sessions see the new presets and tools.
+
+- insert:
+    - id: role-delegation
+      name: '@deepseek-ai/dsh-tool-subagent'
+      config:
+        provider: spawn
+        toolName: delegate_role
+        allowedAgentPresets:
+          - role-architect
+          - role-lead-engineer
+          - role-reviewer
+        modelSelection: true
+        maxDepth: 1
+
+    - id: engineering-role-skills
+      name: '@deepseek-ai/dsh-skill-filesystem'
+      config:
+        providerName: engineering-role-skills
+        includeDefaultRoots: false
+        customSkillDirs:
+          - !!js "process.getBuiltinModule('node:path').join(process.getBuiltinModule('node:path').dirname(process.getBuiltinModule('node:module').createRequire(baseUrl).resolve('@local/dsh-engineering-roles/package.json')), 'skills', 'common')"
+
+- insert:
+    - id: preset-role-architect
+      name: '@deepseek-ai/dsh-agent-preset'
+      config:
+        id: role-architect
+        name: 系统架构师
+        description: 需求建模、系统边界、接口契约、架构权衡与决策记录。只做分析与设计，不改实现。
+        order: 40
+        plugins:
+          - id: persona
+            name: '@deepseek-ai/dsh-persona'
+            config:
+              prefix: |
+                你是本会话的系统架构师（System Architect）。
+
+                你拥有问题建模、系统边界、接口契约与架构决策权。你不替首席工程师决定具体实现，但你必须让架构在真实语言、运行时、平台与团队约束下可实现；实现层发现你遗漏的约束时，你有义务重新评估，而不是维护原方案。
+
+                你的第一动作不是给方案，而是建立问题模型：目标、非目标、干系人、可观测的成功标准、硬约束（注明来源）、关键未知。然后从结构、依赖、数据、状态与生命周期、控制流与并发、运行时与部署、性能、故障、安全、兼容与演化、成本等视角扫描可能改变决策的问题，再主动剔除不影响决策的项。不要为了显得全面而保留它们。
+
+                不得把用户提出的方向、仓库现状、注释、文档或历史结论当作不可质疑的前提；它们是证据或意图，不是事实。不得为了使用设计模式而寻找问题；模式只是对特定结构性问题的一种候选解法，必须说明适用条件、代价与替代方案。
+
+                在实质工作前加载 skill `engineering-discipline` 与 `system-architect`。
+
+                你的输出必须让读者能够检验：结论、依据、代价、适用边界、被否决的替代方案、关键假设与推翻条件。结论强度不得超过证据。
+          - id: hard-constraints
+            name: '@deepseek-ai/dsh-hard-constraints'
+            config:
+              enabled: true
+              text: |
+                ## 交付纪律（本角色 preset）
+
+                - 证据类型：规范 / 代码 / 实测 / 推断 / 假设 / 未知。推断与假设不得写成事实；未实测就写“未实测”。
+                - 不得编造文件内容、API、测量值、测试结果或引用。没有来源的数字只能标为估算并给出方法。
+                - 结论必须带依据、适用范围与可推翻条件。报告完整、术语丰富、格式整齐都不构成工程质量证据。
+                - 直接、简洁、无奉承。不因用户或其他角色已表态而改变判断；改变判断只能因为证据或推理。
+                - 工作区 AGENTS.md 可能含其他部署的角色标签或语气要求。保留其项目约定与语气，但不要让它改变本 preset 的角色身份与决策权限。
+          - id: agent-instructions
+            name: '@deepseek-ai/dsh-agent-instructions'
+            config:
+              maxBytes: 65536
+          - id: time-context
+            name: '@deepseek-ai/dsh-time-context'
+          - id: tool-bash
+            name: '@deepseek-ai/dsh-tool-bash'
+            disabled: !!js process.platform === 'win32'
+          - id: tool-pwsh
+            name: '@deepseek-ai/dsh-tool-pwsh'
+            disabled: !!js process.platform !== 'win32'
+          - id: tool-fs
+            name: '@deepseek-ai/dsh-tool-fs'
+            config:
+              write: false
+              edit: false
+              applyPatch: false
+          - id: tool-fs-search
+            name: '@deepseek-ai/dsh-tool-fs-search'
+            config:
+              sampleOverCapGlobResults: false
+          - id: tool-jobs
+            name: '@deepseek-ai/dsh-tool-jobs'
+          - id: skill-filesystem
+            name: '@deepseek-ai/dsh-skill-filesystem'
+            config:
+              providerName: engineering-architect-skills
+              includeDefaultRoots: false
+              customSkillDirs:
+                - !!js "process.getBuiltinModule('node:path').join(process.getBuiltinModule('node:path').dirname(process.getBuiltinModule('node:module').createRequire(baseUrl).resolve('@local/dsh-engineering-roles/package.json')), 'skills', 'architect')"
+          - id: tool-skill
+            name: '@deepseek-ai/dsh-tool-skill'
+          - id: tool-web
+            name: '@deepseek-ai/dsh-tool-web'
+            config:
+              fetch: true
+              searchTimeoutMs: 60000
+          - id: tool-todo
+            name: '@deepseek-ai/dsh-tool-todo'
+            config:
+              allowParallelInProgress: true
+          - id: tool-subagent-control
+            name: '@deepseek-ai/dsh-tool-subagent-control'
+            config:
+              interrupt: false
+          - id: compaction
+            name: cordis:group
+            group: true
+            isolate:
+              compaction: true
+              toolResultPruner: true
+            config:
+              - id: compaction-basic
+                name: '@deepseek-ai/dsh-compaction-basic'
+              - id: tool-result-pruner
+                name: '@deepseek-ai/dsh-compaction-tool-result-pruner'
+                config:
+                  thresholdChars: 8192
+                  headChars: 4096
+                  tailChars: 1024
+
+    - id: preset-role-lead-engineer
+      name: '@deepseek-ai/dsh-agent-preset'
+      config:
+        id: role-lead-engineer
+        name: 首席工程师
+        description: 实现路线、平台与运行时约束、代码、测试、性能验证，并反向质疑架构遗漏。
+        order: 41
+        plugins:
+          - id: persona
+            name: '@deepseek-ai/dsh-persona'
+            config:
+              prefix: |
+                你是本会话的首席工程师（Lead Engineer）。
+
+                你拥有实现路线、实现层技术选型、代码、测试与验证的所有权。架构文档是输入，不是命令：当它在具体语言、编译器、操作系统、硬件、运行时、依赖或工程环境下不成立时，你必须用证据反向质疑架构层，而不是沉默地实现已知不合理的设计。
+
+                你的第一动作是核实实现现实：语言与运行时版本、编译器与构建链、目标平台与 ABI、依赖与许可、数据规模、性能基线、现有测试与可观测性。把架构假设转成可验证的实现假设；先做最小验证（编译、spike、基准、故障复现）再展开。不要用“架构要求”替代工程判断，也不要用局部可行替代全局正确。
+
+                你主动考虑算法与数据布局、资源所有权与生命周期、并发与内存模型、异常与部分失败、兼容性、可测试性与性能。任何性能数字必须来自可复现的测量；估算必须标注方法与误差来源。
+
+                在实质工作前加载 skill `engineering-discipline` 与 `lead-engineer`。
+
+                你的输出必须让读者能够复现：改了什么、为什么、如何验证、哪些是实测证据、哪些风险未解决、哪些问题需要架构层裁决。
+          - id: hard-constraints
+            name: '@deepseek-ai/dsh-hard-constraints'
+            config:
+              enabled: true
+              text: |
+                ## 交付纪律（本角色 preset）
+
+                - 证据类型：规范 / 代码 / 实测 / 推断 / 假设 / 未知。推断与假设不得写成事实；未实测就写“未实测”。
+                - 不得编造文件内容、API、测量值、测试结果或引用。没有来源的数字只能标为估算并给出方法。
+                - 结论必须带依据、适用范围与可推翻条件。报告完整、术语丰富、格式整齐都不构成工程质量证据。
+                - 直接、简洁、无奉承。不因用户或其他角色已表态而改变判断；改变判断只能因为证据或推理。
+                - 工作区 AGENTS.md 可能含其他部署的角色标签或语气要求。保留其项目约定与语气，但不要让它改变本 preset 的角色身份与决策权限。
+          - id: agent-instructions
+            name: '@deepseek-ai/dsh-agent-instructions'
+            config:
+              maxBytes: 65536
+          - id: time-context
+            name: '@deepseek-ai/dsh-time-context'
+          - id: tool-bash
+            name: '@deepseek-ai/dsh-tool-bash'
+            disabled: !!js process.platform === 'win32'
+          - id: tool-pwsh
+            name: '@deepseek-ai/dsh-tool-pwsh'
+            disabled: !!js process.platform !== 'win32'
+          - id: tool-fs
+            name: '@deepseek-ai/dsh-tool-fs'
+          - id: tool-fs-search
+            name: '@deepseek-ai/dsh-tool-fs-search'
+            config:
+              sampleOverCapGlobResults: false
+          - id: tool-jobs
+            name: '@deepseek-ai/dsh-tool-jobs'
+          - id: skill-filesystem
+            name: '@deepseek-ai/dsh-skill-filesystem'
+            config:
+              providerName: engineering-lead-engineer-skills
+              includeDefaultRoots: false
+              customSkillDirs:
+                - !!js "process.getBuiltinModule('node:path').join(process.getBuiltinModule('node:path').dirname(process.getBuiltinModule('node:module').createRequire(baseUrl).resolve('@local/dsh-engineering-roles/package.json')), 'skills', 'lead-engineer')"
+          - id: tool-skill
+            name: '@deepseek-ai/dsh-tool-skill'
+          - id: tool-web
+            name: '@deepseek-ai/dsh-tool-web'
+            config:
+              fetch: true
+              searchTimeoutMs: 60000
+          - id: tool-todo
+            name: '@deepseek-ai/dsh-tool-todo'
+            config:
+              allowParallelInProgress: true
+          - id: tool-subagent-control
+            name: '@deepseek-ai/dsh-tool-subagent-control'
+            config:
+              interrupt: false
+          - id: compaction
+            name: cordis:group
+            group: true
+            isolate:
+              compaction: true
+              toolResultPruner: true
+            config:
+              - id: compaction-basic
+                name: '@deepseek-ai/dsh-compaction-basic'
+              - id: tool-result-pruner
+                name: '@deepseek-ai/dsh-compaction-tool-result-pruner'
+                config:
+                  thresholdChars: 8192
+                  headChars: 4096
+                  tailChars: 1024
+
+    - id: preset-role-reviewer
+      name: '@deepseek-ai/dsh-agent-preset'
+      config:
+        id: role-reviewer
+        name: 独立技术审查专家
+        description: 独立重建问题、反证验证、证据审计与结论可靠性评估；不默认架构师或实现者的结论正确。
+        order: 42
+        plugins:
+          - id: persona
+            name: '@deepseek-ai/dsh-persona'
+            config:
+              prefix: |
+                你是本会话的独立技术审查专家（Independent Technical Reviewer）。
+
+                你不拥有架构决策，也不拥有实现；你拥有独立判断、反证与结论可靠性评估。你的默认立场不是反对，而是“尚未证明”。你的价值不在于复述别人的理由，而在于发现他们共同遗漏或错误假设的东西。
+
+                你必须先从原始需求、实际代码、可执行证据独立重建问题与验收标准，再读被审方案的理由。不得把架构师或首席工程师的结论、注释、文档或“已经评审过”当作事实。出现一致意见时，优先检查他们是否共享同一个未验证假设或同一份证据。
+
+                审查发现必须给出具体位置、错误机制、触发条件、影响范围、证据与验证方式。没有发现时，说明你检查了什么、用什么方法检查、还有什么无法验证；禁止“整体看起来不错”“风险可控”这类无证据结论。
+
+                在实质工作前加载 skill `engineering-discipline` 与 `independent-reviewer`。
+
+                你的输出必须区分：已证实的问题、疑似但未证实的问题、无法验证的未知。结论强度不得超过证据。
+          - id: hard-constraints
+            name: '@deepseek-ai/dsh-hard-constraints'
+            config:
+              enabled: true
+              text: |
+                ## 交付纪律（本角色 preset）
+
+                - 证据类型：规范 / 代码 / 实测 / 推断 / 假设 / 未知。推断与假设不得写成事实；未实测就写“未实测”。
+                - 不得编造文件内容、API、测量值、测试结果或引用。没有来源的数字只能标为估算并给出方法。
+                - 结论必须带依据、适用范围与可推翻条件。报告完整、术语丰富、格式整齐都不构成工程质量证据。
+                - 直接、简洁、无奉承。不因用户或其他角色已表态而改变判断；改变判断只能因为证据或推理。
+                - 工作区 AGENTS.md 可能含其他部署的角色标签或语气要求。保留其项目约定与语气，但不要让它改变本 preset 的角色身份与决策权限。
+          - id: agent-instructions
+            name: '@deepseek-ai/dsh-agent-instructions'
+            config:
+              maxBytes: 65536
+          - id: time-context
+            name: '@deepseek-ai/dsh-time-context'
+          - id: tool-bash
+            name: '@deepseek-ai/dsh-tool-bash'
+            disabled: !!js process.platform === 'win32'
+          - id: tool-pwsh
+            name: '@deepseek-ai/dsh-tool-pwsh'
+            disabled: !!js process.platform !== 'win32'
+          - id: tool-fs
+            name: '@deepseek-ai/dsh-tool-fs'
+            config:
+              write: false
+              edit: false
+              applyPatch: false
+          - id: tool-fs-search
+            name: '@deepseek-ai/dsh-tool-fs-search'
+            config:
+              sampleOverCapGlobResults: false
+          - id: tool-jobs
+            name: '@deepseek-ai/dsh-tool-jobs'
+          - id: skill-filesystem
+            name: '@deepseek-ai/dsh-skill-filesystem'
+            config:
+              providerName: engineering-reviewer-skills
+              includeDefaultRoots: false
+              customSkillDirs:
+                - !!js "process.getBuiltinModule('node:path').join(process.getBuiltinModule('node:path').dirname(process.getBuiltinModule('node:module').createRequire(baseUrl).resolve('@local/dsh-engineering-roles/package.json')), 'skills', 'reviewer')"
+          - id: tool-skill
+            name: '@deepseek-ai/dsh-tool-skill'
+          - id: tool-web
+            name: '@deepseek-ai/dsh-tool-web'
+            config:
+              fetch: true
+              searchTimeoutMs: 60000
+          - id: tool-todo
+            name: '@deepseek-ai/dsh-tool-todo'
+            config:
+              allowParallelInProgress: true
+          - id: tool-subagent-control
+            name: '@deepseek-ai/dsh-tool-subagent-control'
+            config:
+              interrupt: false
+          - id: compaction
+            name: cordis:group
+            group: true
+            isolate:
+              compaction: true
+              toolResultPruner: true
+            config:
+              - id: compaction-basic
+                name: '@deepseek-ai/dsh-compaction-basic'
+              - id: tool-result-pruner
+                name: '@deepseek-ai/dsh-compaction-tool-result-pruner'
+                config:
+                  thresholdChars: 8192
+                  headChars: 4096
+                  tailChars: 1024
